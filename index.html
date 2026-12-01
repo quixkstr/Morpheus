@@ -40,7 +40,7 @@
      It turns 180 degrees when the real bottle turns. */
   .stage { position: relative; width: 236px; margin: 0 auto 8px; padding-top: 26px; }
   .chute {
-    position: absolute; top: 0; left: 25%; transform: translateX(-50%);
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; z-index: 2;
     font-size: 12px; font-weight: 700; color: var(--muted);
   }
@@ -56,20 +56,20 @@
     transition: transform var(--turn) ease-in-out;
   }
   .bottle::after { /* the divider between the halves */
-    content: ""; position: absolute; left: calc(50% - 2px); top: 0; bottom: 0; width: 4px; background: var(--ink);
+    content: ""; position: absolute; top: calc(50% - 2px); left: 0; right: 0; height: 4px; background: var(--ink);
   }
   .half {
-    position: absolute; top: 0; bottom: 0; width: 50%;
-    display: flex; align-items: center; justify-content: center;
+    position: absolute; left: 0; right: 0; height: 50%;
+    display: flex; justify-content: center;
   }
-  .half.am { left: 0; background: var(--am-strong); }
-  .half.pm { right: 0; background: var(--pm-strong); }
+  .half.am { top: 0; align-items: flex-end; background: var(--am-strong); }   /* AM on top, under the chute */
+  .half.pm { bottom: 0; align-items: flex-start; background: var(--pm-strong); }
   .half-inner {
-    width: 86px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    width: 150px; display: flex; flex-direction: column; align-items: center; gap: 6px;
     transition: transform var(--turn) ease-in-out; /* turns the other way to stay upright */
   }
-  .half.am .half-inner { margin-left: 14px; }
-  .half.pm .half-inner { margin-right: 14px; }
+  .half.am .half-inner { margin-bottom: 12px; }
+  .half.pm .half-inner { margin-top: 12px; }
   .half-label { font-weight: 800; font-size: 15px; letter-spacing: .02em; color: #fff; }
   .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 14px; }
   .dot {
@@ -440,7 +440,8 @@ function statusText() {
     case "am":
     case "pm": {
       if (i === null) return p.phase === "am" ? "Dispensing AM pills…" : "Dispensing PM pills…";
-      const n = (p.dispensed[p.phase][String(slotNow)] || 0) + 1;
+      // Between pills the count can already include the last one; never show past the total.
+      const n = Math.min((p.dispensed[p.phase][String(slotNow)] || 0) + 1, pills[i][p.phase]);
       return `${p.phase.toUpperCase()}: dispensing ${label(i)}, ${n} of ${pills[i][p.phase]}`;
     }
     case "to_pm": return "Turning the bottle to the PM half…";
