@@ -11,10 +11,11 @@
     --ink: #16202e;
     --muted: #5d6b7c;
     --line: #d5dde5;
-    --c1: #2f6fde; /* slot 1 blue   */
-    --c2: #d8413a; /* slot 2 red    */
-    --c3: #e9b400; /* slot 3 yellow */
-    --c4: #2e9e5b; /* slot 4 green  */
+    --c1: #7a4fd0; /* slot 1 purple */
+    --c2: #e9b400; /* slot 2 yellow */
+    --am: #fdf6e3; /* morning half tint */
+    --pm: #e9ecf7; /* evening half tint */
+    --turn: 1.6s;  /* how long the on-screen bottle takes to turn */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
@@ -31,65 +32,72 @@
     margin: 0 auto;
     padding: 20px 16px calc(120px + env(safe-area-inset-bottom));
   }
-  h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.01em; margin: 0 0 16px; }
+  h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.01em; margin: 0 0 12px; }
 
-  /* The bottle: four colour-coded partitions */
-  .bottle-wrap { display: flex; flex-direction: column; align-items: center; margin-bottom: 12px; }
-  .cap { width: 58%; height: 22px; background: var(--ink); border-radius: 8px 8px 3px 3px; }
-  .neck { width: 50%; height: 10px; background: #c4ced8; }
+  /* The bottle, seen from above: one round bottle split into AM and PM halves.
+     It turns 180 degrees when the real bottle turns. */
+  .stage { position: relative; width: 236px; margin: 0 auto 8px; padding-top: 26px; }
+  .chute {
+    position: absolute; top: 0; left: 25%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; z-index: 2;
+    font-size: 12px; font-weight: 700; color: var(--muted);
+  }
+  .chute::after {
+    content: ""; width: 0; height: 0; margin-top: 2px;
+    border-left: 9px solid transparent; border-right: 9px solid transparent;
+    border-top: 11px solid var(--ink);
+  }
   .bottle {
-    width: 100%;
-    height: 170px;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    background: var(--panel);
-    border: 3px solid var(--ink);
-    border-radius: 18px 18px 26px 26px;
-    overflow: hidden;
+    position: relative; width: 236px; height: 236px; border-radius: 50%;
+    border: 4px solid var(--ink); overflow: hidden;
+    box-shadow: inset 0 0 0 6px #fff;
+    transition: transform var(--turn) ease-in-out;
   }
-  .part {
-    display: flex;
-    flex-wrap: wrap-reverse;
-    align-content: flex-start;
-    justify-content: center;
-    gap: 5px;
-    padding: 8px 6px 12px;
-    border-right: 2px solid var(--ink);
-    border-bottom: 10px solid var(--c);
-    background: color-mix(in srgb, var(--c) 9%, white);
+  .bottle::after { /* the divider between the halves */
+    content: ""; position: absolute; left: calc(50% - 2px); top: 0; bottom: 0; width: 4px; background: var(--ink);
   }
-  .part:last-child { border-right: 0; }
+  .half {
+    position: absolute; top: 0; bottom: 0; width: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .half.am { left: 0; background: var(--am); }
+  .half.pm { right: 0; background: var(--pm); }
+  .half-inner {
+    width: 86px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    transition: transform var(--turn) ease-in-out; /* turns the other way to stay upright */
+  }
+  .half.am .half-inner { margin-left: 14px; }
+  .half.pm .half-inner { margin-right: 14px; }
+  .half-label { font-weight: 800; font-size: 15px; letter-spacing: .02em; }
+  .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 14px; }
   .dot {
-    width: 22px; height: 22px; border-radius: 50%;
+    width: 14px; height: 14px; border-radius: 50%;
     border: 2px dashed var(--c);
-    transition: background-color .2s, transform .2s;
+    transition: background-color .2s;
   }
   .dot.in { background: var(--c); border-style: solid; }
   .dot.drop { animation: drop .35s ease-out; }
-  @keyframes drop { from { transform: translateY(-120px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes drop { from { transform: translateY(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
 
-  #status { text-align: center; color: var(--muted); min-height: 1.4em; margin: 0 0 16px; }
+  #status { text-align: center; color: var(--muted); min-height: 2.8em; margin: 8px 0 14px; }
   #status.done { color: var(--ink); font-weight: 700; }
 
   /* Pill rows */
   .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
   .row {
-    display: grid;
-    grid-template-columns: 40px 1fr auto;
-    align-items: center;
-    gap: 10px;
     background: var(--panel);
     border-radius: 16px;
-    padding: 10px;
+    padding: 12px 12px 14px;
     border-left: 8px solid var(--c);
   }
+  .row-top { display: grid; grid-template-columns: 40px 1fr; align-items: center; gap: 10px; }
   .badge {
     width: 40px; height: 40px; border-radius: 50%;
     background: var(--c); color: #fff;
     display: grid; place-items: center;
     font-weight: 800; font-size: 18px;
   }
-  .row[data-slot="3"] .badge { color: var(--ink); }
+  .row[data-slot="2"] .badge { color: var(--ink); }
   .name {
     width: 100%; min-width: 0;
     font: inherit; font-weight: 600; color: var(--ink);
@@ -98,10 +106,15 @@
   }
   .name::placeholder { color: #98a4b2; font-weight: 500; }
   .name:focus { outline: none; border-bottom-color: var(--c); }
-  .stepper { display: flex; align-items: center; gap: 2px; }
+  .counts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .count-box { border-radius: 12px; padding: 6px 8px 8px; }
+  .count-box.am { background: var(--am); }
+  .count-box.pm { background: var(--pm); }
+  .count-label { font-size: 14px; font-weight: 700; color: var(--muted); margin: 0 0 4px 2px; }
+  .stepper { display: flex; align-items: center; justify-content: space-between; }
   .stepper button {
     width: 44px; height: 44px; border-radius: 12px;
-    border: 2px solid var(--line); background: var(--bg); color: var(--ink);
+    border: 2px solid var(--line); background: #fff; color: var(--ink);
     font: inherit; font-size: 24px; font-weight: 700; line-height: 1;
     cursor: pointer; touch-action: manipulation;
   }
@@ -132,10 +145,16 @@
   }
   dialog::backdrop { background: rgba(22, 32, 46, .55); }
   dialog h2 { margin: 0 0 12px; font-size: 22px; font-weight: 800; }
-  dialog ul { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; }
+  dialog h3 { margin: 0 0 6px; font-size: 16px; font-weight: 800; }
+  .sum { border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .sum.am { background: var(--am); }
+  .sum.pm { background: var(--pm); }
+  dialog ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
   dialog li { display: flex; align-items: center; gap: 10px; }
   dialog li i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); flex: none; }
   dialog li b { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .none { color: var(--muted); }
+  .note { color: var(--muted); font-size: 15px; margin: 4px 0 16px; }
   .actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
   .actions button { height: 52px; border-radius: 14px; font: inherit; font-weight: 800; cursor: pointer; }
   .cancel { background: var(--bg); border: 2px solid var(--line); color: var(--ink); }
@@ -150,6 +169,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    :root { --turn: 0s; }
     .dot.drop { animation: none; }
     .dot { transition: none; }
   }
@@ -159,10 +179,12 @@
 <main>
   <h1>Pill dispenser</h1>
 
-  <div class="bottle-wrap" aria-hidden="true">
-    <div class="cap"></div>
-    <div class="neck"></div>
-    <div class="bottle" id="bottle"></div>
+  <div class="stage" aria-hidden="true">
+    <div class="chute">Chute</div>
+    <div class="bottle" id="bottle">
+      <div class="half am"><div class="half-inner"><span class="half-label">AM</span><div class="dots" id="dots-am"></div></div></div>
+      <div class="half pm"><div class="half-inner"><span class="half-label">PM</span><div class="dots" id="dots-pm"></div></div></div>
+    </div>
   </div>
   <p id="status" role="status" aria-live="polite"></p>
 
@@ -180,7 +202,9 @@
 
 <dialog id="confirm">
   <h2>Dispense these pills?</h2>
-  <ul id="summary"></ul>
+  <div class="sum am"><h3>AM</h3><ul id="sum-am"></ul></div>
+  <div class="sum pm"><h3>PM</h3><ul id="sum-pm"></ul></div>
+  <p class="note">The bottle turns to the PM half after the AM pills, then turns back 7 seconds after the last PM pill.</p>
   <div class="actions">
     <button class="cancel" id="cancel">Cancel</button>
     <button class="go" id="go">Dispense</button>
@@ -190,13 +214,13 @@
 <script>
 /* ---------- Settings ---------- */
 const SLOTS = [
-  { slot: 1, colour: "blue",   css: "var(--c1)" },
-  { slot: 2, colour: "red",    css: "var(--c2)" },
-  { slot: 3, colour: "yellow", css: "var(--c3)" },
-  { slot: 4, colour: "green",  css: "var(--c4)" },
+  { slot: 1, colour: "purple", css: "var(--c1)" },
+  { slot: 2, colour: "yellow", css: "var(--c2)" },
 ];
-const MAX_PER_PILL = 10;
-const STORAGE_KEY = "pill-dispenser-v0.1";
+const PHASES = ["am", "pm"];
+const MAX_PER_PILL = 10;          // per pill, per half
+const RETURN_DELAY = 7;           // seconds; must match RETURN_DELAY in controller/server.py
+const STORAGE_KEY = "pill-dispenser-v0.2";
 
 /* ---------- Controller ----------
    When the page is served by the Pi (controller/server.py) the
@@ -206,9 +230,11 @@ const STORAGE_KEY = "pill-dispenser-v0.1";
    below runs instead so the app still works on its own.
 
    Messages:
-     POST /dispense  { "dispense": [ { "slot": 1, "count": 2 }, ... ] }
-     GET  /status    { state, dispensed: {"1": n, ...}, current_slot, error }
-   onProgress is called once per pill so the screen can follow along. */
+     POST /dispense  { "am": [ { "slot": 1, "count": 2 }, ... ],
+                       "pm": [ { "slot": 2, "count": 1 }, ... ] }
+     GET  /status    { state, phase, bottle, dispensed: { am: {"1": n, "2": n}, pm: {...} },
+                       current_slot, return_in, error }
+   onUpdate is called with a /status-shaped object whenever progress changes. */
 const CONTROLLER_URL = "";
 const POLL_MS = 250;
 
@@ -219,15 +245,15 @@ async function controllerPresent() {
     const res = await fetch(CONTROLLER_URL + "/status", { cache: "no-store" });
     if (!res.ok) return false;
     const s = await res.json();
-    return typeof s.state === "string" && typeof s.dispensed === "object";
+    return typeof s.state === "string" && typeof s.dispensed === "object" && "am" in s.dispensed;
   } catch {
     return false;
   }
 }
 
-async function sendToController(payload, onProgress) {
+async function sendToController(payload, onUpdate) {
   if (!(await controllerPresent())) {
-    return simulateController(payload, onProgress);
+    return simulateController(payload, onUpdate);
   }
   const res = await fetch(CONTROLLER_URL + "/dispense", {
     method: "POST",
@@ -238,30 +264,49 @@ async function sendToController(payload, onProgress) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || `Controller refused the request (${res.status})`);
   }
-
-  // Follow progress until the controller reports done or error.
-  const seen = {};
   for (;;) {
-    await new Promise(r => setTimeout(r, POLL_MS));
-    const s = await (await fetch(CONTROLLER_URL + "/status")).json();
-    for (const item of payload.dispense) {
-      const n = s.dispensed[String(item.slot)] || 0;
-      if (n !== (seen[item.slot] || 0)) { seen[item.slot] = n; onProgress({ slot: item.slot, dispensed: n }); }
-    }
+    await sleep(POLL_MS);
+    const s = await (await fetch(CONTROLLER_URL + "/status", { cache: "no-store" })).json();
+    onUpdate(s);
     if (s.state === "done") return { status: "done" };
     if (s.state === "error") throw new Error(s.error || "The dispenser reported a fault.");
   }
 }
 
-async function simulateController(payload, onProgress) {
-  for (const item of payload.dispense) {
-    for (let n = 1; n <= item.count; n++) {
-      await new Promise(r => setTimeout(r, 450));
-      onProgress({ slot: item.slot, dispensed: n });
+// Plays out a run the same way the controller does, for use without a Pi.
+async function simulateController(payload, onUpdate) {
+  const s = {
+    state: "dispensing", phase: "am", bottle: "am", current_slot: null, return_in: null, error: null,
+    dispensed: { am: { 1: 0, 2: 0 }, pm: { 1: 0, 2: 0 } },
+  };
+  const send = () => onUpdate(JSON.parse(JSON.stringify(s)));
+  const turn = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--turn")) * 1000 || 0;
+
+  for (const phase of PHASES) {
+    if (phase === "pm") {
+      Object.assign(s, { phase: "to_pm", bottle: "unknown" }); send();
+      await sleep(Math.max(turn, 400));
+      s.bottle = "pm";
     }
+    s.phase = phase; send();
+    for (const item of payload[phase]) {
+      for (let n = 1; n <= item.count; n++) {
+        s.current_slot = item.slot;
+        await sleep(450);
+        s.dispensed[phase][item.slot] = n; send();
+      }
+    }
+    s.current_slot = null;
   }
+  s.phase = "waiting";
+  for (let t = RETURN_DELAY; t > 0; t -= 0.5) { s.return_in = t; send(); await sleep(500); }
+  Object.assign(s, { phase: "returning", return_in: null, bottle: "unknown" }); send();
+  await sleep(Math.max(turn, 400));
+  Object.assign(s, { state: "done", phase: null, bottle: "am" }); send();
   return { status: "done", simulated: true };
 }
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- Saving names and counts ----------
    Uses the browser's localStorage. (Inside the Claude preview it
@@ -283,50 +328,83 @@ const store = {
 };
 
 /* ---------- State ---------- */
-let pills = SLOTS.map(() => ({ name: "", count: 0 }));
-let dispensed = [0, 0, 0, 0];
+let pills = SLOTS.map(() => ({ name: "", am: 0, pm: 0 }));
+let progress = null;   // latest /status-shaped object during or after a run
+let shown = null;      // dispensed counts already drawn, so only new pills animate
 let busy = false;
 let finished = false;
+let simulated = false;
 
 const $ = id => document.getElementById(id);
 const label = i => pills[i].name.trim() || `Pill ${i + 1}`;
-const total = () => pills.reduce((sum, p) => sum + p.count, 0);
-const buildPayload = () => ({
-  dispense: pills.map((p, i) => ({ slot: i + 1, count: p.count })).filter(d => d.count > 0),
-});
+const totalFor = phase => pills.reduce((sum, p) => sum + p[phase], 0);
+const total = () => totalFor("am") + totalFor("pm");
+const buildPayload = () => Object.fromEntries(PHASES.map(phase => [
+  phase,
+  pills.map((p, i) => ({ slot: i + 1, count: p[phase] })).filter(d => d.count > 0),
+]));
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /* ---------- Building the screen ---------- */
 function buildRows() {
   $("rows").innerHTML = SLOTS.map((s, i) => `
     <li class="row" data-slot="${s.slot}" style="--c:${s.css}">
-      <span class="badge" aria-hidden="true">${s.slot}</span>
-      <input class="name" data-i="${i}" maxlength="30" autocomplete="off"
-             placeholder="Pill ${s.slot} name" aria-label="Name of pill ${s.slot} (${s.colour})">
-      <div class="stepper">
-        <button data-i="${i}" data-step="-1" aria-label="One fewer">−</button>
-        <span class="count" id="count${i}">0</span>
-        <button data-i="${i}" data-step="1" aria-label="One more">+</button>
+      <div class="row-top">
+        <span class="badge" aria-hidden="true">${s.slot}</span>
+        <input class="name" data-i="${i}" maxlength="30" autocomplete="off"
+               placeholder="Pill ${s.slot} name (${s.colour})" aria-label="Name of pill ${s.slot} (${s.colour})">
+      </div>
+      <div class="counts">
+        ${PHASES.map(phase => `
+          <div class="count-box ${phase}">
+            <p class="count-label">${phase.toUpperCase()}</p>
+            <div class="stepper">
+              <button data-i="${i}" data-phase="${phase}" data-step="-1" aria-label="One fewer ${s.colour} pill in ${phase.toUpperCase()}">−</button>
+              <span class="count" id="count-${phase}-${i}">0</span>
+              <button data-i="${i}" data-phase="${phase}" data-step="1" aria-label="One more ${s.colour} pill in ${phase.toUpperCase()}">+</button>
+            </div>
+          </div>`).join("")}
       </div>
     </li>`).join("");
   document.querySelectorAll(".name").forEach((el, i) => { el.value = pills[i].name; });
 }
 
-function render(dropSlot) {
+function bottleAngle() {
+  if (!progress) return 0;
+  const { phase, bottle, state } = progress;
+  if (phase === "to_pm" || phase === "pm" || phase === "waiting") return 180;
+  if (state === "error" && bottle !== "am") return 180;
+  return 0;
+}
+
+function render() {
   // Bottle: dashed dots are planned, solid dots are dispensed
-  $("bottle").innerHTML = SLOTS.map((s, i) => {
-    let dots = "";
-    for (let n = 1; n <= pills[i].count; n++) {
-      const isIn = n <= dispensed[i];
-      const isNew = dropSlot === i && n === dispensed[i];
-      dots += `<span class="dot${isIn ? " in" : ""}${isNew ? " drop" : ""}"></span>`;
-    }
-    return `<div class="part" style="--c:${s.css}">${dots}</div>`;
-  }).join("");
+  for (const phase of PHASES) {
+    let html = "";
+    SLOTS.forEach((s, i) => {
+      const done = progress ? (progress.dispensed[phase][String(s.slot)] || 0) : 0;
+      const before = shown ? (shown[phase][s.slot] || 0) : 0;
+      for (let n = 1; n <= pills[i][phase]; n++) {
+        const isIn = n <= done;
+        const isNew = isIn && n > before;
+        html += `<span class="dot${isIn ? " in" : ""}${isNew ? " drop" : ""}" style="--c:${s.css}"></span>`;
+      }
+    });
+    $("dots-" + phase).innerHTML = html;
+  }
+  shown = progress ? {
+    am: { 1: progress.dispensed.am["1"] || 0, 2: progress.dispensed.am["2"] || 0 },
+    pm: { 1: progress.dispensed.pm["1"] || 0, 2: progress.dispensed.pm["2"] || 0 },
+  } : null;
+
+  const angle = bottleAngle();
+  $("bottle").style.transform = `rotate(${angle}deg)`;
+  document.querySelectorAll(".half-inner").forEach(el => { el.style.transform = `rotate(${-angle}deg)`; });
 
   // Counts and steppers
-  SLOTS.forEach((_, i) => { $("count" + i).textContent = pills[i].count; });
+  pills.forEach((p, i) => PHASES.forEach(phase => { $(`count-${phase}-${i}`).textContent = p[phase]; }));
   document.querySelectorAll(".stepper button").forEach(b => {
-    const c = pills[+b.dataset.i].count;
+    const c = pills[+b.dataset.i][b.dataset.phase];
     b.disabled = busy || (b.dataset.step === "-1" ? c <= 0 : c >= MAX_PER_PILL);
   });
   document.querySelectorAll(".name").forEach(el => { el.disabled = busy; });
@@ -334,11 +412,38 @@ function render(dropSlot) {
   // Main button
   const t = total();
   $("dispense").disabled = busy || t === 0;
-  $("dispense").textContent = busy ? "Dispensing…" : t === 0 ? "Dispense" : `Dispense ${t} pill${t === 1 ? "" : "s"}`;
+  $("dispense").textContent = busy ? "Dispensing…" : t === 0 ? "Dispense" : `Dispense ${plural(t, "pill")}`;
 
   $("payload").textContent = JSON.stringify(buildPayload(), null, 2);
 
-  if (!busy && !finished) setStatus(t === 0 ? "Set how many of each pill to dispense." : "Ready to dispense.");
+  setStatus(statusText(), finished && !busy);
+}
+
+function statusText() {
+  if (!busy && !finished) {
+    return total() === 0 ? "Set how many of each pill go in the AM and PM halves." : "Ready to dispense.";
+  }
+  const p = progress;
+  if (!p) return "Starting…";
+  if (p.state === "error") return `Dispensing stopped: ${p.error || "the dispenser reported a fault."}`;
+  if (p.state === "done") {
+    const msg = `Done: ${plural(totalFor("am"), "pill")} in AM, ${plural(totalFor("pm"), "pill")} in PM.`;
+    return simulated ? msg + " (Simulated: no dispenser connected.)" : msg;
+  }
+  const slotNow = p.current_slot;
+  const i = slotNow ? slotNow - 1 : null;
+  switch (p.phase) {
+    case "am":
+    case "pm": {
+      if (i === null) return p.phase === "am" ? "Dispensing AM pills…" : "Dispensing PM pills…";
+      const n = (p.dispensed[p.phase][String(slotNow)] || 0) + 1;
+      return `${p.phase.toUpperCase()}: dispensing ${label(i)}, ${n} of ${pills[i][p.phase]}`;
+    }
+    case "to_pm": return "Turning the bottle to the PM half…";
+    case "waiting": return `All pills dispensed. Bottle turns back in ${Math.ceil(p.return_in ?? 0)} s.`;
+    case "returning": return "Turning the bottle back to AM…";
+    default: return "Dispensing…";
+  }
 }
 
 function setStatus(text, done) {
@@ -347,7 +452,8 @@ function setStatus(text, done) {
 }
 
 function edited() {
-  dispensed = [0, 0, 0, 0];
+  progress = null;
+  shown = null;
   finished = false;
   store.save(pills);
 }
@@ -356,8 +462,8 @@ function edited() {
 $("rows").addEventListener("click", e => {
   const b = e.target.closest("button[data-step]");
   if (!b || busy) return;
-  const i = +b.dataset.i;
-  pills[i].count = Math.min(MAX_PER_PILL, Math.max(0, pills[i].count + +b.dataset.step));
+  const p = pills[+b.dataset.i];
+  p[b.dataset.phase] = Math.min(MAX_PER_PILL, Math.max(0, p[b.dataset.phase] + +b.dataset.step));
   edited();
   render();
 });
@@ -366,14 +472,29 @@ $("rows").addEventListener("input", e => {
   if (!e.target.classList.contains("name")) return;
   pills[+e.target.dataset.i].name = e.target.value;
   store.save(pills);
+  if (!busy) render();
 });
 
+function fillSummary(phase) {
+  const ul = $("sum-" + phase);
+  ul.innerHTML = "";
+  const chosen = pills.map((p, i) => i).filter(i => pills[i][phase] > 0);
+  if (chosen.length === 0) {
+    ul.innerHTML = `<li class="none">Nothing</li>`;
+    return;
+  }
+  for (const i of chosen) {
+    const li = document.createElement("li");
+    li.style.setProperty("--c", SLOTS[i].css);
+    li.innerHTML = "<i></i><span></span><b></b>";
+    li.querySelector("span").textContent = label(i);  // typed by the user, so set as text
+    li.querySelector("b").textContent = `× ${pills[i][phase]}`;
+    ul.appendChild(li);
+  }
+}
+
 $("dispense").addEventListener("click", () => {
-  $("summary").innerHTML = pills.map((p, i) => p.count === 0 ? "" :
-    `<li style="--c:${SLOTS[i].css}"><i></i><span></span><b>× ${p.count}</b></li>`).join("");
-  // Names are typed by the user, so set them as text rather than HTML
-  const spans = $("summary").querySelectorAll("span");
-  pills.map((p, i) => i).filter(i => pills[i].count > 0).forEach((i, k) => { spans[k].textContent = label(i); });
+  PHASES.forEach(fillSummary);
   $("confirm").showModal();
 });
 
@@ -383,38 +504,31 @@ $("go").addEventListener("click", async () => {
   $("confirm").close();
   busy = true;
   finished = false;
-  dispensed = [0, 0, 0, 0];
+  simulated = false;
+  progress = null;
+  shown = null;
   render();
-  setStatus("Starting…");
 
   try {
-    const result = await sendToController(buildPayload(), ({ slot, dispensed: n }) => {
-      const i = slot - 1;
-      dispensed[i] = n;
-      render(i);
-      setStatus(`Dispensing ${label(i)}, ${n} of ${pills[i].count}`);
-    });
-    const t = total();
-    finished = true;
-    busy = false;
-    render();
-    setStatus(`Dispensed ${t} pill${t === 1 ? "" : "s"} into the bottle.${result.simulated ? " (Simulated: no dispenser connected.)" : ""}`, true);
+    const result = await sendToController(buildPayload(), s => { progress = s; render(); });
+    simulated = !!result.simulated;
   } catch (err) {
-    busy = false;
-    finished = true;
-    render();
-    setStatus(`Dispensing stopped: ${err.message || "the dispenser did not respond."} Check the dispenser, then try again.`, true);
+    progress = Object.assign({}, progress || { dispensed: { am: {}, pm: {} } }, {
+      state: "error",
+      error: (err && err.message) || "the dispenser did not respond. Check it is switched on, then try again.",
+    });
   }
+  busy = false;
+  finished = true;
+  render();
 });
 
 /* ---------- Start ---------- */
 (async () => {
   const saved = await store.load();
+  const clamp = v => Math.min(MAX_PER_PILL, Math.max(0, parseInt(v) || 0));
   if (Array.isArray(saved) && saved.length === SLOTS.length) {
-    pills = saved.map(p => ({
-      name: String(p.name || "").slice(0, 30),
-      count: Math.min(MAX_PER_PILL, Math.max(0, parseInt(p.count) || 0)),
-    }));
+    pills = saved.map(p => ({ name: String(p.name || "").slice(0, 30), am: clamp(p.am), pm: clamp(p.pm) }));
   }
   buildRows();
   render();

@@ -1,6 +1,8 @@
 # Pi to Arduino link
 
-The Arduino Uno R3 drives the stepper motors. The Pi tells it what to do over the USB cable that connects them.
+The Arduino Uno R3 drives the stepper motors: one dispenser each for the purple and yellow pills, and one under the split pill bottle that turns it between its AM and PM halves. The Pi tells it what to do over the USB cable that connects them.
+
+If you are adapting the team's own sketch, `arduino-sketch-changes.md` lists exactly what it must handle.
 
 ```
 phone (app)  --WiFi-->  Pi (controller/server.py)  --USB-->  Arduino (arduino/morpheus)  -->  motors
@@ -10,26 +12,33 @@ The Pi side has been tested against a simulated Arduino only. It has not yet bee
 
 ## Messages
 
-Plain text, one message per line, 9600 baud. The Pi sends one command per pill and waits for the reply before sending the next, so the app's progress display follows the real mechanism.
+Plain text, one message per line, 9600 baud. The Pi sends one command at a time and waits for the reply before sending the next, so the app's progress display follows the real mechanism.
 
 | Direction | Message | Meaning |
 |---|---|---|
-| Pi to Arduino | `D2` | Dispense one pill from slot 2 |
-| Arduino to Pi | `OK 2` | Done |
+| Pi to Arduino | `D1` | Dispense one purple pill |
+| Pi to Arduino | `D2` | Dispense one yellow pill |
+| Arduino to Pi | `OK 1` / `OK 2` | Done |
+| Pi to Arduino | `R` | Turn the bottle 180 degrees so the PM half is under the chutes |
+| Arduino to Pi | `OK R` | Done |
+| Pi to Arduino | `H` | Turn the bottle 180 degrees back so the AM half is under the chutes |
+| Arduino to Pi | `OK H` | Done |
 | Arduino to Pi | `ERR 2 not wired` | Failed. The reason is shown in the app. |
 | Pi to Arduino | `PING` | Arduino answers `READY` (for testing) |
 
-If the Arduino does not answer within 10 seconds, the Pi reports a fault to the app.
+A run always goes: AM pills (purple, then yellow), `R`, PM pills, a 7 second pause, `H`. The bottle turns even when AM or PM has no pills, so pills never land in the wrong half. The 7 second pause is timed by the Pi.
+
+If the Arduino does not answer within 10 seconds for a pill, or 20 seconds for a bottle turn, the Pi reports a fault to the app.
 
 ## Arduino: add the motor code and upload
 
-1. Open `arduino/morpheus/morpheus.ino` in the Arduino IDE.
-2. Put your working 90 degree rotation code inside `rotate90()`, and any pin setup inside `setupMotors()`. As uploaded, `rotate90()` only flashes the on-board LED, so the link can be tested with no motor.
-3. Check the two settings at the top:
+1. Open `arduino/morpheus/morpheus.ino` in the Arduino IDE (or your own sketch, after the changes in `arduino-sketch-changes.md`).
+2. Fill in the motor functions at the bottom: `rotate90(slot)` for the dispensers, `rotateBottleToPM()` and `rotateBottleToAM()` for the bottle, and any pin setup in `setupMotors()`. As uploaded, they only flash the on-board LED (once for a pill, twice for `R`, three times for `H`), so the link can be tested with no motors.
+3. Check the settings at the top:
    - `TURNS_PER_PILL`: how many 90 degree turns release one pill (1 by default).
-   - `SLOT_WIRED`: which slots have a motor. Only slot 1 is on for the prototype.
+   - `SLOT_WIRED`: set a dispenser to `false` if its motor is not connected yet.
 4. Upload to the Uno.
-5. Test from the IDE before involving the Pi: open the Serial Monitor at 9600 baud with line ending "Newline", type `D1`, and the mechanism should turn once and print `OK 1`. `D2` should print `ERR 2 not wired`.
+5. Test from the IDE before involving the Pi: open the Serial Monitor at 9600 baud with line ending "Newline" and type `D1`, `D2`, `R`, `H`. Each should move its motor and print `OK 1`, `OK 2`, `OK R`, `OK H`.
 
 Close the Serial Monitor before plugging the Uno into the Pi. Only one program can use the port at a time.
 
@@ -54,19 +63,12 @@ A genuine Uno appears as `/dev/ttyACM0`; most clones appear as `/dev/ttyUSB0`. T
 Environment=MORPHEUS_PORT=/dev/ttyACM0
 ```
 
-Then open the app, set pill 1 to a count of 2, and dispense. The mechanism should turn twice.
-
-## Going from one motor to four
-
-Nothing changes in the app, the server, or the messages. On the Arduino:
-
-1. Wire the extra motors.
-2. Make `rotate90(slot)` step the motor for the slot it is given.
-3. Set that slot to `true` in `SLOT_WIRED` and upload.
+Then put the bottle with its AM half under the chutes, open the app, set purple to 1 in AM and yellow to 1 in PM, and dispense. Purple dispenses, the bottle turns, yellow dispenses, and 7 seconds later the bottle turns back.
 
 ## Things to know
 
 - **Power the motors separately.** Do not run stepper motors from the Uno's 5V pin or from USB power. Give the driver board its own supply and connect that supply's ground to an Arduino GND pin. Otherwise the Uno can reset mid-dispense, which shows up in the app as "The Arduino did not answer".
 - **The Uno restarts when the Pi opens the port.** The Pi waits two seconds for it to boot and then keeps the port open, so this only happens once when the server starts.
 - **Plugging in later is fine.** The server starts without an Arduino and tries to connect on each dispense.
-- **`rotate90()` must not return until the motor has stopped,** because `OK` is sent as soon as it returns.
+- **The motor functions must not return until the motor has stopped,** because `OK` is sent as soon as they return.
+- **The bottle must start with its AM half under the chutes.** The stepper has no position sensor, so the Arduino can't check. Every run ends by turning it back there. If a run stops partway, the app says where the bottle was left; turn it back to AM by hand.

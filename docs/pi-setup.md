@@ -35,7 +35,7 @@ cd ~/Morpheus/controller
 sudo python3 server.py
 ```
 
-From another device on the same network, open `http://morpheus.local` and you should see the app. Tap Dispense: the motor stubs just wait, so you will see the progress run through with nothing moving. Stop the server with Ctrl+C.
+From another device on the same network, open `http://morpheus.local` and you should see the app. With no Arduino plugged in, tapping Dispense shows "Arduino not found"; that confirms the server is working. See `arduino-link.md` to connect the Arduino. Stop the server with Ctrl+C.
 
 ## 5. Install the server as a service so it starts on boot
 

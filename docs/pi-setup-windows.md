@@ -66,7 +66,7 @@ cd ~/Morpheus/controller
 sudo python3 server.py
 ```
 
-On your Windows PC, open a browser to `http://morpheus.local` (or `http://192.168.x.x` using the Pi's address) and the app should appear. Tap Dispense: the motor stubs just wait, so the progress runs through with nothing moving. Back in the SSH window, press Ctrl+C to stop the server.
+On your Windows PC, open a browser to `http://morpheus.local` (or `http://192.168.x.x` using the Pi's address) and the app should appear. With no Arduino plugged in, tapping Dispense shows "Arduino not found"; that confirms the server is working. See `arduino-link.md` to connect the Arduino. Back in the SSH window, press Ctrl+C to stop the server.
 
 ## 6. Install the server as a service so it starts on boot
 

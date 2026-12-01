@@ -1,19 +1,25 @@
 """
-Motor control for the four dispensing slots.
+Motor control: the Pi's side of the USB link to the Arduino Uno.
 
-The motors are driven by an Arduino Uno plugged into the Pi by USB.
-This file is the Pi's side of that link: the server calls
-dispense_one(slot), and this sends one command to the Arduino and
-waits for its reply.
+The server calls three functions:
+    dispense_one(slot)   release one pill from slot 1 (purple) or 2 (yellow)
+    rotate_to_pm()       turn the bottle 180 degrees so the PM half is under the chutes
+    return_to_am()       turn the bottle back 180 degrees to the starting (AM) position
+
+Each sends one command to the Arduino and waits for its reply.
 
 Messages (plain text, one per line, 9600 baud):
-    Pi -> Arduino    D2                dispense one pill from slot 2
-    Arduino -> Pi    OK 2              done
-    Arduino -> Pi    ERR 2 not wired   failed; the reason is shown in the app
+    Pi -> Arduino    D1                dispense one pill from slot 1
+    Arduino -> Pi    OK 1              done
+    Pi -> Arduino    R                 rotate bottle to the PM half
+    Arduino -> Pi    OK R              done
+    Pi -> Arduino    H                 rotate bottle back to the AM half (home)
+    Arduino -> Pi    OK H              done
+    Arduino -> Pi    ERR <what> <why>  failed; the reason is shown in the app
 
-The Arduino side is arduino/morpheus/morpheus.ino.
+See docs/arduino-link.md for the full protocol.
 
-The server starts even when no Arduino is plugged in. Each dispense
+The server starts even when no Arduino is plugged in. Each command
 tries to connect if needed, so the Arduino can be plugged in later
 without restarting anything.
 """
@@ -25,7 +31,9 @@ import time
 import serial  # sudo apt install python3-serial
 
 BAUD = 9600
-REPLY_TIMEOUT = 10.0   # seconds to wait for the Arduino to finish one pill
+SLOTS = (1, 2)
+PILL_TIMEOUT = 10.0    # seconds to wait for one pill
+ROTATE_TIMEOUT = 20.0  # seconds to wait for a 180 degree bottle turn
 BOOT_WAIT = 2.0        # an Uno restarts when its port is opened; let it boot
 
 # Set MORPHEUS_PORT to force a port, e.g. MORPHEUS_PORT=/dev/ttyACM0
@@ -35,7 +43,7 @@ _link = None
 
 
 class DispenseError(Exception):
-    """Raised when a pill could not be released (jam, empty slot, no Arduino)."""
+    """Raised when the Arduino could not do what was asked (jam, empty slot, no Arduino)."""
 
 
 def find_port():
@@ -59,7 +67,7 @@ def connect():
     if port is None:
         raise DispenseError("Arduino not found. Check the USB cable.")
     try:
-        _link = serial.Serial(port, BAUD, timeout=REPLY_TIMEOUT)
+        _link = serial.Serial(port, BAUD, timeout=PILL_TIMEOUT)
     except serial.SerialException as e:
         _link = None
         raise DispenseError(f"Could not open the Arduino on {port}: {e}")
@@ -87,15 +95,14 @@ def setup():
         print(f"Warning: {e} The server will keep trying on each dispense.")
 
 
-def dispense_one(slot: int) -> None:
-    """Release exactly one pill from the given slot (1 to 4). Blocks until done."""
-    if slot not in (1, 2, 3, 4):
-        raise DispenseError(f"No such slot: {slot}")
-
+def _command(cmd: str, what: str, timeout: float) -> None:
+    """Send one command and wait for 'OK <cmd arg>'. Raises DispenseError otherwise."""
+    expected = f"OK {cmd[1:] or cmd}"   # D1 -> "OK 1", R -> "OK R", H -> "OK H"
     link = connect()
     try:
+        link.timeout = timeout
         link.reset_input_buffer()
-        link.write(f"D{slot}\n".encode("ascii"))
+        link.write(f"{cmd}\n".encode("ascii"))
         link.flush()
         reply = link.readline().decode("ascii", errors="replace").strip()
     except (serial.SerialException, OSError) as e:
@@ -103,15 +110,33 @@ def dispense_one(slot: int) -> None:
         raise DispenseError(f"Lost the connection to the Arduino: {e}")
 
     if not reply:
-        raise DispenseError(f"The Arduino did not answer for slot {slot}.")
-    if reply == f"OK {slot}":
+        raise DispenseError(f"The Arduino did not answer ({what}).")
+    if reply == expected:
         return
     if reply.startswith("ERR"):
         reason = reply[3:].strip()
-        if reason.startswith(str(slot)):
-            reason = reason[len(str(slot)):].strip()
-        raise DispenseError(f"Slot {slot}: {reason or 'the Arduino reported a fault'}")
+        tag = cmd[1:] or cmd
+        if reason.startswith(tag):
+            reason = reason[len(tag):].strip()
+        raise DispenseError(f"{what.capitalize()}: {reason or 'the Arduino reported a fault'}")
     raise DispenseError(f"Unexpected reply from the Arduino: {reply!r}")
+
+
+def dispense_one(slot: int) -> None:
+    """Release exactly one pill from the given slot (1 or 2). Blocks until done."""
+    if slot not in SLOTS:
+        raise DispenseError(f"No such slot: {slot}")
+    _command(f"D{slot}", f"slot {slot}", PILL_TIMEOUT)
+
+
+def rotate_to_pm() -> None:
+    """Turn the bottle 180 degrees so the PM half is under the chutes."""
+    _command("R", "turning the bottle to PM", ROTATE_TIMEOUT)
+
+
+def return_to_am() -> None:
+    """Turn the bottle back 180 degrees to the starting (AM) position."""
+    _command("H", "returning the bottle to AM", ROTATE_TIMEOUT)
 
 
 def shutdown():
