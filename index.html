@@ -15,6 +15,8 @@
     --c2: #e9b400; /* slot 2 yellow */
     --am: #fbe0de; /* AM tint (light red) */
     --pm: #dce8fb; /* PM tint (light blue) */
+    --am-strong: #d9382e; /* AM half of the bottle (red) */
+    --pm-strong: #2f6fde; /* PM half of the bottle (blue) */
     --turn: 1.6s;  /* how long the on-screen bottle takes to turn */
   }
   * { box-sizing: border-box; }
@@ -60,21 +62,23 @@
     position: absolute; top: 0; bottom: 0; width: 50%;
     display: flex; align-items: center; justify-content: center;
   }
-  .half.am { left: 0; background: var(--am); }
-  .half.pm { right: 0; background: var(--pm); }
+  .half.am { left: 0; background: var(--am-strong); }
+  .half.pm { right: 0; background: var(--pm-strong); }
   .half-inner {
     width: 86px; display: flex; flex-direction: column; align-items: center; gap: 6px;
     transition: transform var(--turn) ease-in-out; /* turns the other way to stay upright */
   }
   .half.am .half-inner { margin-left: 14px; }
   .half.pm .half-inner { margin-right: 14px; }
-  .half-label { font-weight: 800; font-size: 15px; letter-spacing: .02em; }
+  .half-label { font-weight: 800; font-size: 15px; letter-spacing: .02em; color: #fff; }
   .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 14px; }
   .dot {
     width: 14px; height: 14px; border-radius: 50%;
     border: 2px dashed var(--c);
+    background: #fff;
     transition: background-color .2s;
   }
+  .bottle .dot { box-shadow: 0 0 0 2px #fff; }
   .dot.in { background: var(--c); border-style: solid; }
   .dot.drop { animation: drop .35s ease-out; }
   @keyframes drop { from { transform: translateY(-60px); opacity: 0; } to { transform: none; opacity: 1; } }
