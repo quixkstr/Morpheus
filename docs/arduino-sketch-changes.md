@@ -28,6 +28,19 @@ H    ->  OK H      bottle turns 180 degrees back, AM half under the chutes again
 | `H` | Turn the bottle stepper 180 degrees back, PM to AM | `OK H` |
 | anything else | Nothing | `ERR unknown command` |
 
+## Optional: status LED commands
+
+If your sketch drives the three status LEDs, it also needs these. A sketch without them still works; the Pi ignores the `ERR unknown command` replies.
+
+| Received | Do this | Then reply |
+|---|---|---|
+| `S1` | Dispensing LED on, complete LED off | `OK S1` |
+| `S2` | Dispensing LED off, complete LED on | `OK S2` |
+| `S0` | Both off | `OK S0` |
+| `P` | Note the time (heartbeat). Connected LED on if one arrived in the last 6 s. | Nothing |
+
+The full sequence for a run becomes `S1`, AM pills, `R`, PM pills, `S2`, 7 s pause, `H`, `S0`. `P` lines can arrive at any time between commands.
+
 ## Rules the Pi relies on
 
 1. **Serial at 9600 baud.** `Serial.begin(9600);` in `setup()`.

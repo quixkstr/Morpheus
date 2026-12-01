@@ -24,11 +24,28 @@ Plain text, one message per line, 9600 baud. The Pi sends one command at a time 
 | Pi to Arduino | `H` | Turn the bottle 180 degrees back so the AM half is under the chutes |
 | Arduino to Pi | `OK H` | Done |
 | Arduino to Pi | `ERR 2 not wired` | Failed. The reason is shown in the app. |
+| Pi to Arduino | `S1` | Status LEDs: dispensing on, complete off |
+| Pi to Arduino | `S2` | Status LEDs: dispensing off, complete on |
+| Pi to Arduino | `S0` | Status LEDs: both off |
+| Arduino to Pi | `OK S1` / `OK S2` / `OK S0` | Done |
+| Pi to Arduino | `P` | Heartbeat, every 2 s while the app is open. No reply. |
 | Pi to Arduino | `PING` | Arduino answers `READY` (for testing) |
 
-A run always goes: AM pills (purple, then yellow), `R`, PM pills, a 7 second pause, `H`. The bottle turns even when AM or PM has no pills, so pills never land in the wrong half. The 7 second pause is timed by the Pi.
+A run always goes: `S1`, AM pills (purple, then yellow), `R`, PM pills, `S2`, a 7 second pause, `H`, `S0`. If a run fails, the Pi sends `S0`. The bottle turns even when AM or PM has no pills, so pills never land in the wrong half. The 7 second pause is timed by the Pi.
 
 If the Arduino does not answer within 10 seconds for a pill, or 20 seconds for a bottle turn, the Pi reports a fault to the app.
+
+## Status LEDs
+
+Three LEDs on the Arduino, each through a 220 to 330 ohm resistor to GND. The reference sketch uses pins 2, 3 and 4; change them at the top of the sketch.
+
+| LED | On when |
+|---|---|
+| Connected (green, pin 2) | The app is open on a phone and the Pi can reach the Arduino. The app checks in with the Pi every 3 s and the Pi sends `P` every 2 s while it hears from the app. The LED goes off about 15 s after the app is closed, the phone leaves the WiFi, the Pi stops, or the USB cable is pulled. |
+| Dispensing (yellow, pin 3) | From the start of a run until the last PM pill |
+| Complete (blue, pin 4) | From the last PM pill until the bottle is back at AM |
+
+The LED commands are optional for the Arduino: if a sketch answers them with `ERR unknown command`, the Pi ignores that and keeps dispensing.
 
 ## Arduino: add the motor code and upload
 

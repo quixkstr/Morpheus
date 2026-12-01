@@ -537,6 +537,15 @@ $("go").addEventListener("click", async () => {
   }
   buildRows();
   render();
+
+  // Check in with the controller every few seconds while the app is open,
+  // so the dispenser's "connected" LED stays on. Skipped when no controller
+  // answers (e.g. the GitHub Pages copy).
+  if (await controllerPresent()) {
+    setInterval(() => {
+      if (!busy) fetch(CONTROLLER_URL + "/status", { cache: "no-store" }).catch(() => {});
+    }, 3000);
+  }
 })();
 </script>
 </body>

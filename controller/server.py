@@ -20,6 +20,12 @@ Endpoints
   GET  /status    current progress, polled by the app while dispensing
   POST /reset     clears a finished or failed run
 
+Status LEDs on the Arduino:
+  connected   on while the app is open (it checks in every few seconds)
+              and the Pi can reach the Arduino; the Pi sends a heartbeat
+  dispensing  on from the start of a run until the last PM pill
+  complete    on from the last PM pill until the bottle is back at AM
+
 Run by hand for testing:   sudo python3 controller/server.py
 On the Pi it runs as a systemd service; see docs/pi-setup.md
 """
@@ -38,6 +44,8 @@ MAX_PER_SLOT = 10       # per slot, per half (AM or PM)
 SLOTS = (1, 2)          # 1 = purple, 2 = yellow
 PHASES = ("am", "pm")
 RETURN_DELAY = 7.0      # seconds after the last PM pill before the bottle turns back
+APP_TIMEOUT = 10.0      # app counts as connected if it checked in this recently
+HEARTBEAT_EVERY = 2.0   # seconds between heartbeats to the Arduino
 
 app = Flask(__name__, static_folder=None)
 
@@ -61,6 +69,7 @@ state = {
     "updated": time.time(),
 }
 lock = threading.Lock()
+last_app_contact = 0.0   # when the app last made any request
 
 
 def touch(**changes):
@@ -98,6 +107,7 @@ def dispense_phase(phase, items):
 
 def worker(job):
     try:
+        motors.set_status_leds(motors.LED_DISPENSING)
         dispense_phase("am", job["am"])
 
         touch(phase="to_pm", bottle="unknown")
@@ -105,12 +115,14 @@ def worker(job):
         touch(bottle="pm")
 
         dispense_phase("pm", job["pm"])
+        motors.set_status_leds(motors.LED_COMPLETE)
 
         touch(phase="waiting", return_at=time.time() + RETURN_DELAY)
         time.sleep(RETURN_DELAY)
 
         touch(phase="returning", return_at=None, bottle="unknown")
         motors.return_to_am()
+        motors.set_status_leds(motors.LED_IDLE)
         touch(bottle="am", phase=None, state="done")
     except Exception as e:
         message = str(e) if isinstance(e, motors.DispenseError) else f"Controller fault: {e}"
@@ -121,6 +133,7 @@ def worker(job):
         elif where == "unknown":
             message += " The bottle stopped mid-turn; set it back to AM by hand."
         touch(state="error", error=message, current_slot=None, return_at=None)
+        motors.set_status_leds(motors.LED_IDLE)
 
 
 def parse_items(items, phase):
@@ -155,6 +168,20 @@ def parse_job(body):
     if not job["am"] and not job["pm"]:
         raise ValueError("Nothing to dispense")
     return job
+
+
+def heartbeat_loop():
+    """Keep the Arduino's connected LED on while the app is open."""
+    while True:
+        if time.time() - last_app_contact < APP_TIMEOUT:
+            motors.heartbeat()
+        time.sleep(HEARTBEAT_EVERY)
+
+
+@app.before_request
+def note_app_contact():
+    global last_app_contact
+    last_app_contact = time.time()
 
 
 @app.get("/")
@@ -212,6 +239,7 @@ def no_cache(resp):
 
 if __name__ == "__main__":
     motors.setup()
+    threading.Thread(target=heartbeat_loop, daemon=True).start()
     try:
         app.run(host="0.0.0.0", port=PORT, threaded=True)
     finally:

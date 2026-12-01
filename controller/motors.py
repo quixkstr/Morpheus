@@ -16,6 +16,9 @@ Messages (plain text, one per line, 9600 baud):
     Pi -> Arduino    H                 rotate bottle back to the AM half (home)
     Arduino -> Pi    OK H              done
     Arduino -> Pi    ERR <what> <why>  failed; the reason is shown in the app
+    Pi -> Arduino    S1 / S2 / S0      status LEDs: dispensing / complete / off
+    Arduino -> Pi    OK S1 (etc.)      done
+    Pi -> Arduino    P                 heartbeat while the app is open; no reply needed
 
 See docs/arduino-link.md for the full protocol.
 
@@ -26,6 +29,7 @@ without restarting anything.
 
 import glob
 import os
+import threading
 import time
 
 import serial  # sudo apt install python3-serial
@@ -40,6 +44,7 @@ BOOT_WAIT = 2.0        # an Uno restarts when its port is opened; let it boot
 PORT_OVERRIDE = os.environ.get("MORPHEUS_PORT")
 
 _link = None
+_io = threading.Lock()  # one conversation with the Arduino at a time
 
 
 class DispenseError(Exception):
@@ -95,19 +100,21 @@ def setup():
         print(f"Warning: {e} The server will keep trying on each dispense.")
 
 
-def _command(cmd: str, what: str, timeout: float) -> None:
-    """Send one command and wait for 'OK <cmd arg>'. Raises DispenseError otherwise."""
-    expected = f"OK {cmd[1:] or cmd}"   # D1 -> "OK 1", R -> "OK R", H -> "OK H"
-    link = connect()
-    try:
-        link.timeout = timeout
-        link.reset_input_buffer()
-        link.write(f"{cmd}\n".encode("ascii"))
-        link.flush()
-        reply = link.readline().decode("ascii", errors="replace").strip()
-    except (serial.SerialException, OSError) as e:
-        disconnect()  # unplugged mid-job; reconnect on the next try
-        raise DispenseError(f"Lost the connection to the Arduino: {e}")
+def _command(cmd: str, what: str, timeout: float, expected: str = None) -> None:
+    """Send one command and wait for its OK reply. Raises DispenseError otherwise."""
+    if expected is None:
+        expected = f"OK {cmd[1:] or cmd}"   # D1 -> "OK 1", R -> "OK R", H -> "OK H"
+    with _io:
+        link = connect()
+        try:
+            link.timeout = timeout
+            link.reset_input_buffer()
+            link.write(f"{cmd}\n".encode("ascii"))
+            link.flush()
+            reply = link.readline().decode("ascii", errors="replace").strip()
+        except (serial.SerialException, OSError) as e:
+            disconnect()  # unplugged mid-job; reconnect on the next try
+            raise DispenseError(f"Lost the connection to the Arduino: {e}")
 
     if not reply:
         raise DispenseError(f"The Arduino did not answer ({what}).")
@@ -137,6 +144,41 @@ def rotate_to_pm() -> None:
 def return_to_am() -> None:
     """Turn the bottle back 180 degrees to the starting (AM) position."""
     _command("H", "returning the bottle to AM", ROTATE_TIMEOUT)
+
+
+# Status LEDs on the Arduino. Best effort: a sketch without LED support
+# answers "ERR unknown command", which is ignored so dispensing still works.
+LED_IDLE, LED_DISPENSING, LED_COMPLETE = 0, 1, 2
+
+
+def set_status_leds(mode: int) -> None:
+    """S1 = dispensing LED on, S2 = complete LED on, S0 = both off."""
+    try:
+        _command(f"S{mode}", "status LEDs", 2.0, expected=f"OK S{mode}")
+    except DispenseError:
+        pass
+
+
+def heartbeat() -> None:
+    """Tell the Arduino the app and Pi are still connected (turns on its connected LED).
+
+    Skipped if a command is in progress; the Arduino counts that as contact too.
+    """
+    if not _io.acquire(blocking=False):
+        return
+    try:
+        link = connect()
+        link.reset_input_buffer()
+        link.write(b"P\n")
+        link.flush()
+        link.timeout = 0.3
+        link.readline()  # swallow a reply, if this sketch sends one
+    except DispenseError:
+        pass  # no Arduino plugged in
+    except (serial.SerialException, OSError):
+        disconnect()
+    finally:
+        _io.release()
 
 
 def shutdown():

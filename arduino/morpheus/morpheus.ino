@@ -12,6 +12,9 @@
       Pi -> Arduino    H            turn the bottle 180 degrees back to the AM half
       Arduino -> Pi    OK H         done
       Arduino -> Pi    ERR ...      failed, with a short reason
+      Pi -> Arduino    S1 / S2 / S0 status LEDs: dispensing / complete / off
+      Arduino -> Pi    OK S1 (etc.) done
+      Pi -> Arduino    P            heartbeat while the app is open (no reply)
 
   Test without the Pi: open the Serial Monitor at 9600 baud, line
   ending set to "Newline", and type D1, D2, R, H.
@@ -30,11 +33,25 @@ const int TURNS_PER_PILL = 1;
 //                              slot:   1 purple  2 yellow
 const bool SLOT_WIRED[2] =          {   true,     true   };
 
+// Status LEDs (each through a 220 to 330 ohm resistor to GND). Change pins to suit.
+const int LED_CONNECTED  = 2;  // green: app, Pi and Arduino all talking
+const int LED_DISPENSING = 3;  // yellow: a run is dispensing pills
+const int LED_COMPLETE   = 4;  // blue: all pills in, until the bottle is back at AM
+
+// The Pi sends a heartbeat every 2 s while the app is open. If nothing
+// arrives for this long, the connected LED goes off.
+const unsigned long LINK_TIMEOUT_MS = 6000;
+unsigned long lastHeard = 0;
+bool heardAny = false;
+
 String line = "";
 
 void setup() {
   Serial.begin(BAUD);
   pinMode(LED_BUILTIN, OUTPUT);
+  pinMode(LED_CONNECTED, OUTPUT);
+  pinMode(LED_DISPENSING, OUTPUT);
+  pinMode(LED_COMPLETE, OUTPUT);
   setupMotors();
   Serial.println("READY");
 }
@@ -45,15 +62,35 @@ void loop() {
     if (c == '\n') {
       handle(line);
       line = "";
+      // Count the end of a command as contact too, so a long motor move
+      // does not make the connected LED blink off.
+      lastHeard = millis();
     } else if (c != '\r' && line.length() < 16) {
       line += c;
     }
   }
+  bool connected = heardAny && (millis() - lastHeard < LINK_TIMEOUT_MS);
+  digitalWrite(LED_CONNECTED, connected ? HIGH : LOW);
+}
+
+void setStatusLeds(bool dispensing, bool complete) {
+  digitalWrite(LED_DISPENSING, dispensing ? HIGH : LOW);
+  digitalWrite(LED_COMPLETE, complete ? HIGH : LOW);
 }
 
 void handle(String cmd) {
   cmd.trim();
   if (cmd.length() == 0) return;
+  lastHeard = millis();
+  heardAny = true;
+
+  if (cmd == "P") {          // heartbeat: no reply
+    return;
+  }
+
+  if (cmd == "S1") { setStatusLeds(true, false);  Serial.println("OK S1"); return; }
+  if (cmd == "S2") { setStatusLeds(false, true);  Serial.println("OK S2"); return; }
+  if (cmd == "S0") { setStatusLeds(false, false); Serial.println("OK S0"); return; }
 
   if (cmd == "PING") {
     Serial.println("READY");
