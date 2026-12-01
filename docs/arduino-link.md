@@ -37,13 +37,13 @@ If the Arduino does not answer within 10 seconds for a pill, or 20 seconds for a
 
 ## Status LEDs
 
-Three LEDs on the Arduino, each through a 220 to 330 ohm resistor to GND. The reference sketch uses pins 2, 3 and 4; change them at the top of the sketch.
+Three LEDs on the Arduino, each through a 220 to 330 ohm resistor to GND. The reference sketch uses pins A2, A3 and A4 (the analog pins work as ordinary on/off outputs); change them at the top of the sketch.
 
 | LED | On when |
 |---|---|
-| Connected (green, pin 2) | The app is open on a phone and the Pi can reach the Arduino. The app checks in with the Pi every 3 s and the Pi sends `P` every 2 s while it hears from the app. The LED goes off about 15 s after the app is closed, the phone leaves the WiFi, the Pi stops, or the USB cable is pulled. |
-| Dispensing (yellow, pin 3) | From the start of a run until the last PM pill |
-| Complete (blue, pin 4) | From the last PM pill until the bottle is back at AM |
+| Connected (green, A2) | The app is open on a phone and the Pi can reach the Arduino. The app checks in with the Pi every 3 s and the Pi sends `P` every 2 s while it hears from the app. The LED goes off about 15 s after the app is closed, the phone leaves the WiFi, the Pi stops, or the USB cable is pulled. |
+| Dispensing (yellow, A3) | From the start of a run until the last PM pill |
+| Complete (blue, A4) | From the last PM pill until the bottle is back at AM |
 
 The LED commands are optional for the Arduino: if a sketch answers them with `ERR unknown command`, the Pi ignores that and keeps dispensing.
 

@@ -34,9 +34,9 @@ const int TURNS_PER_PILL = 1;
 const bool SLOT_WIRED[2] =          {   true,     true   };
 
 // Status LEDs (each through a 220 to 330 ohm resistor to GND). Change pins to suit.
-const int LED_CONNECTED  = 2;  // green: app, Pi and Arduino all talking
-const int LED_DISPENSING = 3;  // yellow: a run is dispensing pills
-const int LED_COMPLETE   = 4;  // blue: all pills in, until the bottle is back at AM
+const int LED_CONNECTED  = A2;  // green: app, Pi and Arduino all talking
+const int LED_DISPENSING = A3;  // yellow: a run is dispensing pills
+const int LED_COMPLETE   = A4;  // blue: all pills in, until the bottle is back at AM
 
 // The Pi sends a heartbeat every 2 s while the app is open. If nothing
 // arrives for this long, the connected LED goes off.
